@@ -1,0 +1,122 @@
+# Análisis de comportamiento de clientes – ConnectaTel
+
+Análisis exploratorio de datos de una empresa de telecomunicaciones en Latinoamérica (ConnectaTel), con el objetivo de entender el uso de los clientes, detectar problemas de calidad de datos y proponer oportunidades de segmentación y mejora de planes.
+
+## Objetivo del proyecto
+
+Evaluar el comportamiento de los clientes con datos registrados durante el 2024 para:
+
+- Construir un perfil estadístico de los clientes.
+- Detectar y tratar problemas de calidad de datos (valores sentinel, fechas imposibles, nulos).
+- Identificar comportamientos atípicos (outliers) en el uso.
+- Crear segmentos de clientes por edad y nivel de uso.
+- Traducir los hallazgos en recomendaciones para la oferta de planes y estrategias de retención.
+
+## Datasets
+
+| Archivo | Filas | Columnas | Descripción |
+|---|---|---|---|
+| `plans.csv` | 2 | 8 | Planes disponibles: mensajes, GB y minutos incluidos, precio mensual y costo por excedente. |
+| `users_latam.csv` | 4,000 | 8 | Clientes: `user_id`, nombre, edad, ciudad, fecha de registro, plan y fecha de churn. |
+| `usage.csv` | 40,000 | 6 | Registros de uso: `id`, `user_id`, tipo (`call` o `text`), fecha, duración (llamadas) y longitud (mensajes). |
+
+Los datasets no se incluyen en el repositorio. Para ejecutar el notebook, necesitas los tres archivos (ver [Cómo ejecutar](#cómo-ejecutar-el-notebook)).
+
+## Etapas del análisis
+
+El notebook `ConnectaTel_analysis.ipynb` sigue estos pasos:
+
+1. **Carga y exploración.** Carga de los tres datasets, revisión de `.shape`, `.info()` y `.head()`.
+2. **Identificación de problemas de calidad.**
+   - Nulos por columna y proporción de nulos.
+   - Sentinels: `age = -999`, `city = "?"`.
+   - Conversión de fechas y detección de años fuera de rango (fechas de 2026 en `reg_date`).
+   - Análisis de los nulos en `duration` y `length`. Se demostró que dependen del tipo de registro (`text` o `call`), por lo que son "no aplica" y no errores.
+3. **Limpieza.**
+   - `age`: el valor `-999` se reemplaza por la mediana.
+   - `city`: `"?"` se convierte en nulo.
+   - `reg_date`: las fechas fuera del rango 2022–2024 se marcan como nulas.
+4. **Agregación por usuario.** Se calculan `cant_mensajes`, `cant_llamadas` y `cant_minutos_llamada` por `user_id`, y se combinan con los datos de clientes en `user_profile`.
+5. **Distribuciones y outliers.** Histogramas por plan para edad, mensajes, llamadas y minutos; boxplots y cálculo de límites IQR. Los outliers de mensajes y llamadas se conservan. Los de minutos se identifican como candidatos a tratamiento.
+6. **Segmentación.**
+   - `grupo_uso`: Bajo uso, Uso medio y Alto uso, según llamadas y mensajes.
+   - `grupo_edad`: Joven (<30), Adulto (<60) y Adulto Mayor (60 o más).
+7. **Insight ejecutivo.** Conclusiones y recomendaciones para negocio.
+
+## Principales hallazgos
+
+- Los clientes son 65% Básico y 35% Premium.
+- La mediana de uso es de 5 mensajes, 4 llamadas y 20 minutos por usuario, muy por debajo de los límites de cada plan.
+- Premium aporta cerca de 53% de los ingresos por suscripción con 35% de los clientes, según un cálculo simplificado.
+- Los minutos presentan outliers por encima de 130, principalmente en Premium, que conviene validar.
+- 11.7% de los clientes tiene fecha de churn registrada.
+
+Las cifras completas y las recomendaciones están en la sección "Análisis ejecutivo" del notebook.
+
+## Requisitos
+
+- Python 3.9 o superior
+- Librerías: `pandas`, `numpy`, `seaborn`, `matplotlib`
+
+Google Colab incluye todas estas librerías, así que no requiere instalación adicional.
+
+## Cómo ejecutar el notebook
+
+### Opción A: Google Colab (recomendada)
+
+1. Abre Google Colab y selecciona **File → Open notebook → GitHub**.
+2. Pega la URL de este repositorio y abre `ConnectaTel_analysis.ipynb`.
+3. Sube los tres archivos CSV al panel de archivos de Colab (ícono de carpeta, a la izquierda).
+4. Ejecuta las celdas en orden, de arriba hacia abajo.
+
+### Opción B: Jupyter local
+
+1. Clona el repositorio:
+   ```bash
+   git clone <URL_DEL_REPOSITORIO>
+   cd <NOMBRE_DEL_REPOSITORIO>
+   ```
+2. Instala las dependencias:
+   ```bash
+   pip install pandas numpy seaborn matplotlib jupyter
+   ```
+3. Coloca los CSV en una carpeta `datasets/` dentro del repositorio.
+4. Abre Jupyter y ejecuta el notebook:
+   ```bash
+   jupyter notebook ConnectaTel_analysis.ipynb
+   ```
+
+## Guía de reproducción
+
+1. **Ajusta las rutas.** El notebook carga los archivos desde `/datasets/`, que es la ruta del entorno original del curso. Cambia las rutas en la celda de carga de datos:
+   ```python
+   plans = pd.read_csv('datasets/plans.csv')
+   users = pd.read_csv('datasets/users_latam.csv')
+   usage = pd.read_csv('datasets/usage.csv')
+   ```
+   En Colab, usa la ruta del archivo tal como aparece en el panel izquierdo (por ejemplo, `/content/users_latam.csv`).
+2. **Verifica las dimensiones.** Al ejecutar `.shape`, deberías obtener:
+   - `plans`: (2, 8)
+   - `users`: (4000, 8)
+   - `usage`: (40000, 6)
+3. **Revisa las cifras clave.** Tras la limpieza, `age` debe tener mediana 48 y `reg_date` debe tener 40 nulos.
+4. **Nota sobre `user_profile`.** La unión con `usage` es interna, por lo que un usuario sin registros de uso queda fuera. El resultado tiene 3,999 filas, no 4,000.
+
+## Estructura del repositorio
+
+```
+.
+├── ConnectaTel_analysis.ipynb   # Notebook con el análisis completo
+├── README.md                    # Este archivo
+└── datasets/                    # (opcional) CSV de entrada, no incluidos en el repo
+    ├── plans.csv
+    ├── users_latam.csv
+    └── usage.csv
+```
+
+## Limitaciones
+
+- Los datos de uso corresponden a 2024. Los clientes registrados durante el año tienen menos tiempo de uso acumulado.
+- No se sabe si los conteos de uso son mensuales o anuales, lo que afecta la comparación con los límites de los planes.
+- El dataset no incluye consumo de datos móviles (GB), por lo que esa parte de la oferta no se evalúa.
+- El análisis de churn es descriptivo; no se estudian sus causas.
